@@ -296,6 +296,15 @@ html, body {
   border-radius: 4px;
 }
 
+/* ── Time + Recurrence column ───────────────────────────── */
+.task-badges {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
 /* ── Time Badge ─────────────────────────────────────────── */
 .task-time {
   flex-shrink: 0;
@@ -336,6 +345,29 @@ html, body {
 }
 .task-time[data-empty="true"]:focus::before { content: none; }
 
+/* ── Notify Toggle Badge ────────────────────────────────── */
+.task-notify-badge {
+  flex-shrink: 0;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  transition: color var(--transition), background var(--transition), border-color var(--transition);
+}
+.task-notify-badge:hover { color: var(--text-secondary); }
+.task-notify-badge--active {
+  color: var(--accent);
+  background: var(--accent-dim);
+  border-color: rgba(245,166,35,0.28);
+}
+.task-notify-badge--active:hover { filter: brightness(1.1); }
+.task-notify-badge:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+[data-theme="light"] .task-notify-badge { background: rgba(0,0,0,0.04); }
+
 /* ── Delete Button ──────────────────────────────────────── */
 .task-delete {
   flex-shrink: 0;
@@ -344,14 +376,36 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
-  opacity: 0;
+  color: var(--text-secondary);
+  opacity: 0.8;
   transition: opacity var(--transition), background var(--transition), color var(--transition);
   margin-left: 4px;
 }
 .task-card:hover .task-delete, .task-delete:focus-visible { opacity: 1; }
 .task-delete:hover { background: var(--danger-dim); color: var(--danger); }
 .task-delete:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+
+/* Two-step delete confirmation — card morphs into a banner (matches sheet delete) */
+.task-card--confirming { border-color: rgba(232,93,74,0.28); }
+.task-delete-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: var(--danger-dim);
+  border-radius: var(--radius-card);
+  animation: confirmSlideIn 160ms ease;
+}
+.task-delete-confirm-icon { flex-shrink: 0; color: var(--danger); display: flex; }
+.task-delete-confirm-msg {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  word-break: break-word;
+}
+.task-delete-confirm-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
 /* ── Notes Section ──────────────────────────────────────── */
 .task-notes-toggle {
@@ -785,7 +839,7 @@ html, body {
 }
 
 /* ── Modal shared ───────────────────────────────────────── */
-.help-overlay, .bulk-overlay {
+.help-overlay, .bulk-overlay, .reminder-overlay {
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -799,9 +853,9 @@ html, body {
   pointer-events: none;
   transition: opacity 220ms ease;
 }
-.help-overlay.is-open, .bulk-overlay.is-open { opacity: 1; pointer-events: auto; }
+.help-overlay.is-open, .bulk-overlay.is-open, .reminder-overlay.is-open { opacity: 1; pointer-events: auto; }
 
-.help-modal, .bulk-modal {
+.help-modal, .bulk-modal, .reminder-modal {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 18px;
@@ -815,10 +869,12 @@ html, body {
   transition: transform 220ms ease;
 }
 .bulk-modal { max-width: 500px; max-height: 88vh; }
+.reminder-modal { max-width: 440px; }
 .help-overlay.is-open .help-modal,
-.bulk-overlay.is-open .bulk-modal { transform: translateY(0) scale(1); }
+.bulk-overlay.is-open .bulk-modal,
+.reminder-overlay.is-open .reminder-modal { transform: translateY(0) scale(1); }
 
-.help-modal-header, .bulk-modal-header {
+.help-modal-header, .bulk-modal-header, .reminder-modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -827,7 +883,7 @@ html, body {
   flex-shrink: 0;
 }
 .help-modal-title { font-size: 1.1688rem; font-weight: 600; color: var(--text-primary); letter-spacing: 0.01em; }
-.bulk-modal-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+.bulk-modal-title, .reminder-modal-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
 
 .help-close-btn {
   display: flex; align-items: center; justify-content: center;
@@ -852,6 +908,16 @@ html, body {
   flex-direction: column;
   gap: 10px;
 }
+.reminder-modal-body {
+  overflow-y: auto;
+  padding: 18px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.reminder-test-feedback { font-size: 0.825rem; }
+.reminder-test-feedback--ok { color: var(--accent); }
+.reminder-test-feedback--err { color: var(--danger); }
 
 .help-section { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--border); }
 .help-section:last-child { border-bottom: none; }
@@ -951,6 +1017,7 @@ html, body {
   .form-row { grid-template-columns: 1fr; }
   .form-field--time { width: 100%; }
   .task-row { padding: 14px; gap: 10px; }
+  .task-name { font-size: 0.8775rem; } /* 10% smaller than desktop on mobile */
   .task-notes-toggle { padding: 0 14px 10px; }
   .task-notes-body { padding: 0 14px 14px; }
 }

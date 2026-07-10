@@ -127,6 +127,7 @@ export const useTaskStore = defineStore('tasks', () => {
       sort_order: tasks.value.length,
       notes: '',
       time: '',
+      notify: false,
       ...taskData,
     };
     if (!task.time) task.time = '09:00';

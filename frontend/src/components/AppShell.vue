@@ -22,6 +22,12 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
         </button>
+        <button class="theme-toggle-btn" @click="showReminders = true" aria-label="Hatırlatma bildirimleri">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+        </button>
         <button class="help-btn" @click="showHelp = true" aria-label="Yardım">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"/>
@@ -85,6 +91,7 @@
 
     <HelpModal :show="showHelp" @close="showHelp = false" />
     <BulkAddModal :show="showBulk" @close="showBulk = false" />
+    <ReminderSettingsModal :show="showReminders" @close="showReminders = false" />
   </div>
 </template>
 
@@ -96,10 +103,12 @@ import DateStrip from './DateStrip.vue';
 import TaskList from './TaskList.vue';
 import HelpModal from './HelpModal.vue';
 import BulkAddModal from './BulkAddModal.vue';
+import ReminderSettingsModal from './ReminderSettingsModal.vue';
 
 const store         = useTaskStore();
 const showHelp      = ref(false);
 const showBulk      = ref(false);
+const showReminders = ref(false);
 const showAddForm   = ref(false);
 const sheetToDelete = ref(null);
 const theme         = ref(localStorage.getItem('medapp_theme') || 'dark');
@@ -121,6 +130,7 @@ function handleKeydown(e) {
   if (e.key !== 'Escape') return;
   if (showHelp.value)         { showHelp.value = false; return; }
   if (showBulk.value)         { showBulk.value = false; return; }
+  if (showReminders.value)    { showReminders.value = false; return; }
   if (showAddForm.value)      { showAddForm.value = false; return; }
   if (sheetToDelete.value)    { sheetToDelete.value = null; }
 }

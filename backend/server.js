@@ -7,15 +7,19 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const sheets      = require('./routes/sheets');
-const tasks       = require('./routes/tasks');
-const completions = require('./routes/completions');
+const sheets            = require('./routes/sheets');
+const tasks             = require('./routes/tasks');
+const completions       = require('./routes/completions');
+const reminderSettings  = require('./routes/reminderSettings');
+const reminders         = require('./routes/reminders');
 
 // Mount under both bare paths (local) and /api (Vercel rewrite forwards /api/*).
 for (const base of ['', '/api']) {
-  app.use(`${base}/sheets`,      sheets);
-  app.use(`${base}/tasks`,       tasks);
-  app.use(`${base}/completions`, completions);
+  app.use(`${base}/sheets`,           sheets);
+  app.use(`${base}/tasks`,            tasks);
+  app.use(`${base}/completions`,      completions);
+  app.use(`${base}/reminder-settings`, reminderSettings);
+  app.use(`${base}/reminders`,        reminders);
 }
 
 module.exports = app;

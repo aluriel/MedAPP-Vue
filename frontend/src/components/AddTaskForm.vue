@@ -48,6 +48,14 @@
         </div>
       </div>
 
+      <div class="form-field">
+        <label class="form-label">Bildirim</label>
+        <div class="form-type-toggle">
+          <button type="button" class="type-btn" :class="{ 'type-btn--active': !notify }" @click="notify = false">Kapalı</button>
+          <button type="button" class="type-btn" :class="{ 'type-btn--active': notify }"  @click="notify = true">Açık</button>
+        </div>
+      </div>
+
       <div class="form-actions">
         <button type="submit" class="btn btn--primary">Kaydet</button>
         <button type="button" class="btn btn--ghost" @click="$emit('close')">İptal</button>
@@ -71,6 +79,7 @@ const recurrence = ref('daily');
 const interval   = ref(2);
 const time       = ref('');
 const notes      = ref('');
+const notify     = ref(false);
 
 watch(() => props.show, val => {
   if (val) setTimeout(() => nameInput.value?.focus(), 50);
@@ -84,6 +93,7 @@ function reset() {
   interval.value    = 2;
   time.value        = '';
   notes.value       = '';
+  notify.value      = false;
 }
 
 async function handleSubmit() {
@@ -92,6 +102,7 @@ async function handleSubmit() {
     name:                 name.value.trim(),
     time:                 time.value || '',
     notes:                notes.value,
+    notify:               notify.value,
     created_date:         store.selectedDate,
     recurring:            isRecurring.value,
     recurrence_type:      isRecurring.value ? recurrence.value : null,
