@@ -64,6 +64,35 @@ html, body {
 
 #app { height: 100%; }
 
+/* ── Error toast ────────────────────────────────────────── */
+.app-error {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  max-width: min(92vw, 420px);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-input);
+  box-shadow: var(--shadow-card);
+  font-size: 0.9rem;
+}
+.app-error-msg { flex: 1; }
+.app-error-close {
+  color: var(--danger);
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+.app-error-close:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-badge); }
+
 /* ── App Shell ──────────────────────────────────────────── */
 .app {
   min-height: 100vh;

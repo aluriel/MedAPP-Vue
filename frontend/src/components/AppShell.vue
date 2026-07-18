@@ -1,5 +1,11 @@
 <template>
   <div class="app">
+    <!-- Error toast (optimistic-write failures) -->
+    <div v-if="store.lastError" class="app-error" role="alert">
+      <span class="app-error-msg">{{ store.lastError }}</span>
+      <button class="app-error-close" @click="store.clearError()" aria-label="Kapat">×</button>
+    </div>
+
     <!-- Header -->
     <header class="app-header">
       <div>

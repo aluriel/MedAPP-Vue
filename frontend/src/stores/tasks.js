@@ -16,7 +16,22 @@ export const useTaskStore = defineStore('tasks', () => {
   const tasks           = ref([]);
   const completionsByDate = reactive({}); // { [date]: Set<taskId> } — reactive() handles Set mutations
   const loading         = ref(false);
+  const lastError       = ref('');  // user-facing error banner text ('' = hidden)
   const pendingTaskIds  = new Set(); // task IDs that are in-flight (not yet confirmed by server)
+
+  // ── Error surfacing ─────────────────────────────────────
+  // Optimistic writes update local state first; when the server rejects one we
+  // roll back AND show this so the failure isn't silent ("works until refresh").
+  let errorTimer = null;
+  function reportError(msg) {
+    lastError.value = msg;
+    if (errorTimer) clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { lastError.value = ''; }, 6000);
+  }
+  function clearError() {
+    lastError.value = '';
+    if (errorTimer) { clearTimeout(errorTimer); errorTimer = null; }
+  }
 
   // ── Auth ────────────────────────────────────────────────
   async function init() {
@@ -67,7 +82,14 @@ export const useTaskStore = defineStore('tasks', () => {
     const sort_order = sheets.value.length;
     const tempId = crypto.randomUUID();
     sheets.value.push({ id: tempId, name, sort_order });
-    const saved = await api.post('/sheets', { name, sort_order });
+    let saved;
+    try {
+      saved = await api.post('/sheets', { name, sort_order });
+    } catch (err) {
+      sheets.value = sheets.value.filter(s => s.id !== tempId);
+      reportError(`Liste eklenemedi: ${err.message}`);
+      return;
+    }
     const idx = sheets.value.findIndex(s => s.id === tempId);
     if (idx !== -1) sheets.value[idx] = saved;
     await setCurrentSheet(saved.id);
@@ -76,20 +98,37 @@ export const useTaskStore = defineStore('tasks', () => {
 
   async function renameSheet(sheetId, newName) {
     const sheet = sheets.value.find(s => s.id === sheetId);
+    const prevName = sheet?.name;
     if (sheet) sheet.name = newName;
-    await api.patch(`/sheets/${sheetId}`, { name: newName });
+    try {
+      await api.patch(`/sheets/${sheetId}`, { name: newName });
+    } catch (err) {
+      if (sheet) sheet.name = prevName;
+      reportError(`Liste adı değiştirilemedi: ${err.message}`);
+    }
   }
 
   async function deleteSheet(sheetId) {
+    const idx = sheets.value.findIndex(s => s.id === sheetId);
+    if (idx === -1) return;
+    const removed = sheets.value[idx];
+    const wasCurrent = currentSheetId.value === sheetId;
+
     sheets.value = sheets.value.filter(s => s.id !== sheetId);
-    if (currentSheetId.value === sheetId) {
+    if (wasCurrent) {
       tasks.value = [];
       Object.keys(completionsByDate).forEach(k => delete completionsByDate[k]);
       const next = sheets.value[0];
       if (next) await setCurrentSheet(next.id);
       else currentSheetId.value = null;
     }
-    await api.del(`/sheets/${sheetId}`);
+    try {
+      await api.del(`/sheets/${sheetId}`);
+    } catch (err) {
+      sheets.value.splice(idx, 0, removed);
+      reportError(`Liste silinemedi: ${err.message}`);
+      if (wasCurrent) await setCurrentSheet(sheetId);  // switch back + reload its tasks
+    }
   }
 
   // ── Tasks ────────────────────────────────────────────────
@@ -138,8 +177,8 @@ export const useTaskStore = defineStore('tasks', () => {
       const idx = tasks.value.findIndex(t => t.id === task.id);
       if (idx !== -1) tasks.value[idx] = saved;
     } catch (err) {
-      console.error('addTask failed:', err);
       tasks.value = tasks.value.filter(t => t.id !== task.id);
+      reportError(`Görev kaydedilemedi: ${err.message}`);
     } finally {
       pendingTaskIds.delete(task.id);
     }
@@ -147,24 +186,45 @@ export const useTaskStore = defineStore('tasks', () => {
 
   async function updateTask(id, fields) {
     const idx = tasks.value.findIndex(t => t.id === id);
-    if (idx !== -1) Object.assign(tasks.value[idx], fields);
-    await api.patch(`/tasks/${id}`, fields);
+    if (idx === -1) return;
+    const prev = {};
+    for (const k of Object.keys(fields)) prev[k] = tasks.value[idx][k];
+    Object.assign(tasks.value[idx], fields);
+    try {
+      await api.patch(`/tasks/${id}`, fields);
+    } catch (err) {
+      const i = tasks.value.findIndex(t => t.id === id);
+      if (i !== -1) Object.assign(tasks.value[i], prev);
+      reportError(`Görev güncellenemedi: ${err.message}`);
+    }
   }
 
   async function deleteTask(id) {
+    const idx = tasks.value.findIndex(t => t.id === id);
+    if (idx === -1) return;
+    const removed = tasks.value[idx];
     tasks.value = tasks.value.filter(t => t.id !== id);
-    await api.del(`/tasks/${id}`);
+    try {
+      await api.del(`/tasks/${id}`);
+    } catch (err) {
+      tasks.value.splice(idx, 0, removed);
+      reportError(`Görev silinemedi: ${err.message}`);
+    }
   }
 
   async function toggleComplete(taskId, date) {
     if (!completionsByDate[date]) completionsByDate[date] = new Set();
     const set = completionsByDate[date];
-    if (set.has(taskId)) {
-      set.delete(taskId);
-      api.del('/completions', { task_id: taskId, date });
-    } else {
-      set.add(taskId);
-      api.post('/completions', { task_id: taskId, date });
+    const wasComplete = set.has(taskId);
+    if (wasComplete) set.delete(taskId);
+    else set.add(taskId);
+    try {
+      if (wasComplete) await api.del('/completions', { task_id: taskId, date });
+      else await api.post('/completions', { task_id: taskId, date });
+    } catch (err) {
+      if (wasComplete) set.add(taskId);   // revert to the pre-toggle state
+      else set.delete(taskId);
+      reportError(`İşlem kaydedilemedi: ${err.message}`);
     }
   }
 
@@ -202,6 +262,7 @@ export const useTaskStore = defineStore('tasks', () => {
 
   return {
     currentUser, currentSheetId, selectedDate, sheets, tasks, completionsByDate, loading,
+    lastError, clearError,
     init, login, logout, loadSheets, setCurrentSheet, addSheet, renameSheet, deleteSheet,
     loadTasks, addTask, updateTask, deleteTask, toggleComplete, isComplete,
     setSelectedDate, visibleTasks, isTaskVisibleOnDate,
