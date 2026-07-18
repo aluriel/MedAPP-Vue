@@ -155,6 +155,27 @@ rather than a button that would just fail.
 - Any change to recurrence/visibility logic in `backend/lib/reminders.js` or
   `frontend/src/stores/tasks.js`.
 
+## Rollback strategy
+
+The app is already in a usable production state, so implementation must not risk it:
+
+- **Tag the current `master` HEAD** as `pre-pwa-webpush` before any implementation work starts —
+  a permanent, zero-cost marker of the last known-good state, predating any service
+  worker/manifest/Web Push changes.
+- **All implementation happens on a feature branch** (`feature/pwa-web-push`), not directly on
+  `master`. Since Vercel auto-deploys production from pushes to `master` (per CLAUDE.md), this
+  means production is completely unaffected for the entire duration of implementation and
+  testing.
+- **If anything goes wrong mid-implementation**: discard the branch. `master` was never touched,
+  so there is nothing to roll back in production.
+- **If the branch is merged and a problem surfaces afterward**: `git revert` the merge commit and
+  push to `master` to redeploy the prior state (preferred — preserves history). The
+  `pre-pwa-webpush` tag remains available as a hard reference point (`git reset --hard
+  pre-pwa-webpush`) if a full rollback is ever needed instead.
+
+No new tooling required — plain git tag + branch, consistent with the existing push-to-deploy
+workflow.
+
 ## Verification plan
 
 1. `web-push generate-vapid-keys`; add keys to `backend/.env` and Vercel env vars.
