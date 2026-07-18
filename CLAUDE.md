@@ -49,7 +49,7 @@ All rows are scoped by this `username` string (not a FK). Every route filters `.
 - **completions** — `username, task_id, date` (one row per done task per day; deleted on un-check).
 - **reminder_settings** — `username` (PK), `ntfy_topic, ntfy_base_url, enabled, lead_minutes, ...`. RLS enabled, no policies.
 - **reminder_log** — `id, task_id, username, reminder_date, sent_at`, `unique(task_id, reminder_date)`. Push dedupe (once per task per day). RLS enabled, no policies.
-- **push_subscriptions** — `id, username, endpoint` (unique), `p256dh, auth, created_at`. One row per browser/device a user has enabled Web Push on. RLS disabled, no policies (same as sheets/tasks/completions).
+- **push_subscriptions** — `id, username, endpoint` (unique), `p256dh, auth, created_at`. One row per browser/device a user has enabled Web Push on. RLS enabled, no policies (same as reminder_log/reminder_settings).
 
 RLS is **disabled** on sheets/tasks/completions (intentional, inherited from the vanilla app); the backend uses the Supabase **secret/service key** which bypasses RLS anyway. The frontend uses the **anon/publishable key** (hardcoded in `frontend/src/lib/supabase.js` — publishable, intentional) and never touches the DB directly; all data goes through the Express API.
 
