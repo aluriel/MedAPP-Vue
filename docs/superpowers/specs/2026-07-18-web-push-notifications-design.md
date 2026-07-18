@@ -66,12 +66,17 @@ create table push_subscriptions (
   auth text not null,
   created_at timestamptz not null default now()
 );
+
+alter table push_subscriptions enable row level security;
 ```
 
 One row per browser/device a user has enabled push on (phone + laptop = two rows). `endpoint` is
-the dedupe key — re-subscribing the same device upserts its existing row. RLS disabled, matching
-`sheets`/`tasks`/`completions` (the backend uses the Supabase service key, which bypasses RLS
-regardless).
+the dedupe key — re-subscribing the same device upserts its existing row. RLS **enabled, no
+policies** — matching `reminder_log`/`reminder_settings` (the two newest, most analogous tables)
+rather than the older `sheets`/`tasks`/`completions` pattern, since this table holds push
+subscription secrets (`p256dh`/`auth` keys). With RLS enabled and no policies, Postgres denies all
+access by default to anon/authenticated keys; the backend is unaffected either way since it uses
+the Supabase service key, which bypasses RLS regardless.
 
 ## Backend changes
 

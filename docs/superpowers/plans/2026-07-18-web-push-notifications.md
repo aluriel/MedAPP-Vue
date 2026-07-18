@@ -50,16 +50,18 @@ create table push_subscriptions (
   auth text not null,
   created_at timestamptz not null default now()
 );
+
+alter table push_subscriptions enable row level security;
 ```
 
-Expected: table created with no errors. RLS stays disabled (matches `sheets`/`tasks`/`completions` — the backend uses the service key, which bypasses RLS regardless).
+Expected: table created with no errors. RLS is **enabled with no policies** here (unlike `sheets`/`tasks`/`completions`, which have RLS fully disabled) — matching `reminder_log`/`reminder_settings`, since this table holds push subscription secrets. This denies all anon/authenticated access by default; the backend is unaffected since it uses the service key, which bypasses RLS regardless.
 
 - [ ] **Step 3: Document the new table in `CLAUDE.md`**
 
 In the "Data model" section, after the `reminder_log` bullet, add:
 
 ```markdown
-- **push_subscriptions** — `id, username, endpoint` (unique), `p256dh, auth, created_at`. One row per browser/device a user has enabled Web Push on. RLS disabled, no policies (same as sheets/tasks/completions).
+- **push_subscriptions** — `id, username, endpoint` (unique), `p256dh, auth, created_at`. One row per browser/device a user has enabled Web Push on. RLS enabled, no policies (same as reminder_log/reminder_settings).
 ```
 
 - [ ] **Step 4: Commit**
