@@ -53,12 +53,13 @@ All rows are scoped by this `username` string (not a FK). Every route filters `.
 
 RLS is **disabled** on sheets/tasks/completions (intentional, inherited from the vanilla app); the backend uses the Supabase **secret/service key** which bypasses RLS anyway. The frontend uses the **anon/publishable key** (hardcoded in `frontend/src/lib/supabase.js` — publishable, intentional) and never touches the DB directly; all data goes through the Express API.
 
-## Push reminders (ntfy)
+## Push reminders (Web Push + ntfy fallback)
 
-- Per-user config in `reminder_settings` (topic, enable, lead time), managed via `ReminderSettingsModal.vue` + `stores/reminders.js`.
+- Per-user config in `reminder_settings` (ntfy topic, enable, lead time), managed via `ReminderSettingsModal.vue` + `stores/reminders.js`. Per-device Web Push subscriptions live in `push_subscriptions`, managed via the same modal + `lib/push.js`.
 - Per-task opt-in via `tasks.notify` (bell toggle on `TaskCard.vue`, and a toggle in `AddTaskForm.vue`; default off).
 - A push fires only when **all three** hold: `reminder_settings.enabled` + `tasks.notify` + a `tasks.time`, and the task is due today and not yet completed.
-- **All sending flows through the single `sendNtfy` in `backend/lib/ntfy.js`** (called by `routes/reminders.js` and `routes/reminderSettings.js`). Swapping transport (e.g. to Telegram) later is a contained change.
+- **Channel selection is automatic per user, via `backend/lib/notify.js`'s `sendReminder()`:** if the user has any row in `push_subscriptions`, Web Push is tried first (`backend/lib/webpush.js`); a stale subscription (410/404) is deleted automatically. ntfy (`backend/lib/ntfy.js`) is only used as a fallback — when there are no subscriptions, or every subscription failed. Exactly one channel fires per reminder, never both. `sendReminder()` is called from both `routes/reminders.js` (the cron endpoint) and `routes/reminderSettings.js` (`/test`), so test-push behavior matches real delivery.
+- Web Push requires a service worker (`frontend/src/sw.js`, built via `vite-plugin-pwa` in `injectManifest` mode) with `push`/`notificationclick` handlers, and VAPID keys (`VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT`) in both `backend/.env` and Vercel env vars.
 - Cron endpoint: `POST /api/reminders`, guarded by `x-cron-secret` = `REMINDER_CRON_SECRET` (see `middleware/cronAuth.js`). Returns `{ checked, sent, alreadySent, errors }`.
 - Timezone: `task.time` is local wall-clock, interpreted via `REMINDER_TIMEZONE` (default `Europe/Istanbul`) since the function runs in UTC.
 
