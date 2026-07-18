@@ -56,6 +56,8 @@ router.post('/', async (req, res) => {
           title: task.name || 'Hatırlatma',
           message: task.notes || `Saat ${task.time} - görev zamanı geldi`,
         }, { ntfy_topic, ntfy_base_url });
+        // channel is null when the user has neither a push subscription nor
+        // an ntfy topic configured — errors here isn't necessarily a failure.
         if (channel) summary.sent++;
         else summary.errors++;
       } catch {
