@@ -49,8 +49,28 @@
           <input id="ntfyBaseUrl" v-model.trim="form.ntfy_base_url" class="form-input" type="text" placeholder="https://ntfy.sh" />
         </div>
 
+        <div class="form-field">
+          <label class="form-label">Bu Cihazda Push Bildirimleri</label>
+          <p v-if="pushStatus === 'unsupported'" class="bulk-hint">
+            Bu tarayıcı push bildirimlerini desteklemiyor. iPhone'da önce uygulamayı
+            ana ekrana eklemen gerekiyor (Paylaş → Ana Ekrana Ekle).
+          </p>
+          <template v-else>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              :disabled="pushBusy"
+              @click="handleTogglePush"
+            >{{ pushStatus === 'subscribed' ? 'Bu cihazda kapat' : 'Bu cihazda aç' }}</button>
+            <p class="reminder-test-feedback" :class="{ 'reminder-test-feedback--ok': pushStatus === 'subscribed' }">
+              {{ pushStatus === 'subscribed' ? 'Bu cihazda etkin' : 'Bu cihazda etkin değil' }}
+            </p>
+            <p v-if="pushError" class="reminder-test-feedback reminder-test-feedback--err">{{ pushError }}</p>
+          </template>
+        </div>
+
         <div class="form-actions">
-          <button type="button" class="btn btn--ghost" :disabled="!form.ntfy_topic || testing" @click="handleTest">
+          <button type="button" class="btn btn--ghost" :disabled="!canTest || testing" @click="handleTest">
             {{ testing ? 'Gönderiliyor…' : 'Test Bildirimi Gönder' }}
           </button>
         </div>
@@ -67,8 +87,9 @@
 </template>
 
 <script setup>
-import { reactive, ref, watch } from 'vue';
+import { reactive, ref, computed, watch } from 'vue';
 import { useReminderStore } from '../stores/reminders';
+import { getPushSubscriptionStatus, subscribeToPush, unsubscribeFromPush } from '../lib/push';
 
 const props = defineProps({ show: Boolean });
 const emit  = defineEmits(['close']);
@@ -80,11 +101,19 @@ const testing    = ref(false);
 const testResult = ref(null);
 const saving      = ref(false);
 
+const pushStatus = ref('unsupported'); // 'unsupported' | 'unsubscribed' | 'subscribed'
+const pushBusy    = ref(false);
+const pushError   = ref('');
+
+const canTest = computed(() => Boolean(form.ntfy_topic) || pushStatus.value === 'subscribed');
+
 watch(() => props.show, async val => {
   if (!val) return;
   testResult.value = null;
+  pushError.value = '';
   await store.loadSettings();
   Object.assign(form, store.settings);
+  pushStatus.value = await getPushSubscriptionStatus();
 });
 
 async function handleTest() {
@@ -97,6 +126,26 @@ async function handleTest() {
     testResult.value = 'err';
   } finally {
     testing.value = false;
+  }
+}
+
+async function handleTogglePush() {
+  pushBusy.value = true;
+  pushError.value = '';
+  try {
+    if (pushStatus.value === 'subscribed') {
+      await unsubscribeFromPush();
+      pushStatus.value = 'unsubscribed';
+    } else {
+      await subscribeToPush();
+      pushStatus.value = 'subscribed';
+    }
+  } catch (err) {
+    pushError.value = err.message === 'permission-denied'
+      ? 'Push izni reddedildi, tarayıcı ayarlarından değiştirebilirsin.'
+      : 'Push açılamadı, tekrar dene.';
+  } finally {
+    pushBusy.value = false;
   }
 }
 
