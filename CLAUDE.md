@@ -44,6 +44,8 @@ All rows are scoped by this `username` string (not a FK). Every route filters `.
 
 ## Data model (Supabase; no migration files — schema is applied by hand in the SQL editor)
 
+The hand-maintained schema of record is [`backend/schema.sql`](backend/schema.sql) — update it whenever you run DDL against the DB. Note `sheets.id`/`tasks.id` are `text` (client-generated uuid) and `sheets.created_at`/`tasks.created_at` are `bigint` epoch-ms, while the newer reminder/push tables use `timestamptz`. `tasks.recurrence_type` is nullable (null = one-time task).
+
 - **sheets** — `id, username, name, sort_order, created_at`. Named task lists (tabs).
 - **tasks** — `id, sheet_id, username, name, time` (HH:MM), `notes, sort_order, created_date, created_at, recurring, recurrence_type` (`daily`/`weekly`/`every_n_days`), `recurrence_interval, notify` (bool, per-task push opt-in, default false). `id` column type is **`text`** (client generates via `crypto.randomUUID()`).
 - **completions** — `username, task_id, date` (one row per done task per day; deleted on un-check).
