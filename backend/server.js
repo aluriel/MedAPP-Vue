@@ -12,14 +12,16 @@ const tasks             = require('./routes/tasks');
 const completions       = require('./routes/completions');
 const reminderSettings  = require('./routes/reminderSettings');
 const reminders         = require('./routes/reminders');
+const pushSubscriptions = require('./routes/pushSubscriptions');
 
 // Mount under both bare paths (local) and /api (Vercel rewrite forwards /api/*).
 for (const base of ['', '/api']) {
-  app.use(`${base}/sheets`,           sheets);
-  app.use(`${base}/tasks`,            tasks);
-  app.use(`${base}/completions`,      completions);
-  app.use(`${base}/reminder-settings`, reminderSettings);
-  app.use(`${base}/reminders`,        reminders);
+  app.use(`${base}/sheets`,             sheets);
+  app.use(`${base}/tasks`,              tasks);
+  app.use(`${base}/completions`,        completions);
+  app.use(`${base}/reminder-settings`,  reminderSettings);
+  app.use(`${base}/reminders`,          reminders);
+  app.use(`${base}/push-subscriptions`, pushSubscriptions);
 }
 
 module.exports = app;

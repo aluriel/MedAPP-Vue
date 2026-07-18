@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../lib/supabase');
 const auth = require('../middleware/auth');
-const { sendNtfy } = require('../lib/ntfy');
+const { sendReminder } = require('../lib/notify');
 
 router.use(auth);
 
@@ -36,15 +36,13 @@ router.patch('/', async (req, res) => {
 
 router.post('/test', async (req, res) => {
   const topic = req.body?.topic;
-  if (!topic) return res.status(400).json({ error: 'topic required' });
   try {
-    await sendNtfy({
-      baseUrl: req.body?.ntfy_base_url,
-      topic,
+    const channel = await sendReminder(req.username, {
       title: 'MedAPP',
       message: 'Test bildirimi - her şey çalışıyor!',
-    });
-    res.json({ ok: true });
+    }, { ntfy_topic: topic, ntfy_base_url: req.body?.ntfy_base_url });
+    if (!channel) return res.status(400).json({ error: 'Push aboneliği veya ntfy konu adı gerekli' });
+    res.json({ ok: true, channel });
   } catch (err) {
     res.status(502).json({ error: err.message });
   }

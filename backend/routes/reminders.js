@@ -3,7 +3,7 @@ const router = express.Router();
 const db = require('../lib/supabase');
 const cronAuth = require('../middleware/cronAuth');
 const { getLocalNow, isTaskDueOnDate, shouldNotifyNow } = require('../lib/reminders');
-const { sendNtfy } = require('../lib/ntfy');
+const { sendReminder } = require('../lib/notify');
 
 router.use(cronAuth);
 
@@ -22,7 +22,6 @@ router.post('/', async (req, res) => {
 
   for (const settings of settingsRows) {
     const { username, ntfy_topic, ntfy_base_url, lead_minutes } = settings;
-    if (!ntfy_topic) continue;
 
     const [tasksRes, completionsRes] = await Promise.all([
       db.from('tasks').select('*').eq('username', username),
@@ -53,13 +52,14 @@ router.post('/', async (req, res) => {
       }
 
       try {
-        await sendNtfy({
-          baseUrl: ntfy_base_url,
-          topic: ntfy_topic,
+        const channel = await sendReminder(username, {
           title: task.name || 'Hatırlatma',
           message: task.notes || `Saat ${task.time} - görev zamanı geldi`,
-        });
-        summary.sent++;
+        }, { ntfy_topic, ntfy_base_url });
+        // channel is null when the user has neither a push subscription nor
+        // an ntfy topic configured — errors here isn't necessarily a failure.
+        if (channel) summary.sent++;
+        else summary.errors++;
       } catch {
         summary.errors++;
       }
